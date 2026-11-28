@@ -1408,8 +1408,89 @@
     .vps-cell { display: block; width: 100%; height: auto; }
     .vps-cell text { font-family: inherit; }
 
+    /* ── Premium unlock ── */
+    .btn-unlock {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--action);
+      color: var(--action-text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.4;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    .btn-unlock:hover:not(:disabled) { background: var(--action-hover); }
+    .btn-unlock:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-unlock[hidden], .unlock-box[hidden], .unlock-done[hidden], .unlock-status[hidden] { display: none; }
+    .unlock-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .unlock-privacy { font-size: 11px; line-height: 1.5; color: var(--text-muted); }
+    .unlock-privacy a { color: var(--timber-mid); }
+    .unlock-status { font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--error); }
+    .unlock-done { font-size: 13px; line-height: 1.5; color: var(--green); margin-bottom: 12px; }
+    .unlock-banner {
+      margin: 20px 0;
+      padding: 18px 20px;
+      background: var(--surface);
+      border: 1.5px dashed var(--timber-light);
+      border-radius: var(--radius);
+    }
+    .plan-body .unlock-banner p { margin-bottom: 10px; font-size: 14px; line-height: 1.6; }
+    .plan-body .unlock-banner p:last-child { margin-bottom: 0; }
+    .plan-body .unlock-banner .unlock-banner-title { font-size: 16px; font-weight: 600; color: var(--timber-dark); }
+    .plan-body .unlock-banner .unlock-privacy { font-size: 11px; }
+    .unlock-banner .btn-unlock { max-width: 340px; margin-bottom: 10px; }
+    .btn-lock { display: none; flex-shrink: 0; font-size: 11px; }
+    .btn-action.locked .btn-lock { display: inline; }
+
+    .checkout-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow-y: auto;
+      padding: 24px 12px;
+      background: rgba(35, 15, 0, 0.55);
+    }
+    .checkout-card {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 20px 16px;
+      background: var(--surface-high);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 32px rgba(35, 15, 0, 0.2);
+      font-size: 14px;
+    }
+    .test-mode-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 10px;
+      background: #C07830;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      border-radius: 20px;
+    }
+    .test-mode-badge[hidden], #checkout-loading[hidden] { display: none; }
+    #print-locked-notice { display: none; }
+    footer a { color: inherit; }
+
     /* ── Print ── */
     @media print {
+      /* A locked plan prints only the notice */
+      body.plan-locked > * { display: none !important; }
+      body.plan-locked > #print-locked-notice { display: block !important; padding: 40px 24px; font-size: 18px; }
+      .checkout-modal, .prompt-modal, .unlock-banner { display: none !important; }
+
       /* Hide interactive chrome */
       .action-panel,
       .feedback-section,
@@ -1484,6 +1565,11 @@
         font-size: 13px;
       }
       .btn-action-new { margin-top: 0; }
+
+      .unlock-box, .unlock-done { flex-shrink: 0; width: 250px; margin-bottom: 0; gap: 3px; }
+      .unlock-box .btn-unlock { padding: 8px 10px; font-size: 13px; }
+      .unlock-box .unlock-privacy, .unlock-box .unlock-status { font-size: 10px; line-height: 1.35; }
+      body.plan-locked .results-main { padding-bottom: 150px; }
 
       #action-panel #kofi-btn-wrap {
         display: inline-flex !important;
@@ -1798,18 +1884,29 @@
       <aside id="action-panel" class="action-panel" style="display:none">
         <div class="action-panel-header">Plan Actions</div>
 
+        <div id="unlock-box" class="unlock-box">
+          <button type="button" class="btn-unlock" data-unlock disabled>Unlock the full plan — $3.00 AUD</button>
+          <button type="button" class="btn-unlock" data-retry-unlock hidden>Retry unlock</button>
+          <p class="unlock-status" role="status" hidden></p>
+          <p class="unlock-privacy">We collect your name and email only to confirm your unlock and provide support. We don't sell or share them. <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+        </div>
+        <p id="unlock-done" class="unlock-done" role="status" hidden>&#10003; Full plan unlocked. Save it as a PDF now &mdash; it&rsquo;s lost if you close or reload this page.</p>
+
         <button id="btn-print" class="btn-action loading" disabled>
           <span class="btn-action-spinner"></span>
+          <span class="btn-lock" aria-hidden="true">&#128274;</span>
           <span>Print / Save as PDF</span>
         </button>
 
         <button id="btn-3d-prompt" class="btn-action loading" disabled>
           <span class="btn-action-spinner"></span>
+          <span class="btn-lock" aria-hidden="true">&#128274;</span>
           <span>3D Modelling Prompt</span>
         </button>
 
         <button id="btn-vis-prompt" class="btn-action loading" disabled>
           <span class="btn-action-spinner"></span>
+          <span class="btn-lock" aria-hidden="true">&#128274;</span>
           <span>Visualisation Prompt</span>
         </button>
 
@@ -1850,8 +1947,28 @@
   </div>
 </div>
 
+<!-- ── Checkout modal (Stripe Embedded Checkout) ── -->
+<div id="checkout-modal" class="checkout-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+  <div class="checkout-card">
+    <div class="prompt-modal-header">
+      <div>
+        <div class="prompt-modal-title" id="checkout-title">Unlock the full plan &mdash; $3.00 AUD</div>
+        <span id="checkout-test-mode" class="test-mode-badge" hidden>TEST MODE</span>
+      </div>
+      <button type="button" class="prompt-modal-close" id="checkout-close" aria-label="Close">&times;</button>
+    </div>
+    <p>One-off payment, no account needed. Secure payment by Stripe. Keep this page open.</p>
+    <p>Have a special code? Enter it in the 'Add promotion code' box in the payment form</p>
+    <p class="unlock-privacy">We collect your name and email only to confirm your unlock and provide support. We don't sell or share them. <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+    <p id="checkout-loading" role="status"></p>
+    <div id="checkout-container"></div>
+  </div>
+</div>
+
+<div id="print-locked-notice">Unlock the full plan at woodwork-studio.com to print or save as PDF.</div>
+
 <footer>
-  woodwork-studio.com &mdash; For Australian hobby woodworkers
+  woodwork-studio.com &mdash; For Australian hobby woodworkers &middot; <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
 </footer>
 
 <script>
@@ -2075,7 +2192,10 @@
         <p>Putting your plan together&hellip;</p>
       </div>`;
 
-    vrPlaceholder = null;
+    premiumReset(crypto.randomUUID()); // locks Print and prompts for the new plan
+    const planId = premium.planId;
+    aiPromptA = aiPromptB = null;
+    vrCutListData = null;
     showExtraLoading();
 
     let accumulated = '';
@@ -2108,6 +2228,7 @@
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        if (planId !== premium.planId) { reader.cancel(); return; } // replaced by a newer plan
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
@@ -2123,7 +2244,6 @@
 
           if (parsed.error) {
             planEl.innerHTML = `<p class="plan-error">Sorry — ${escHtml(parsed.error)}</p>`;
-            vrPlaceholder = null;
             showExtraSections(false);
             return;
           }
@@ -2138,7 +2258,7 @@
             if (bodyEl) {
               if (splitPoint === null) {
                 // Watch for the Materials heading to know when to insert the sketch slot
-                const matMatch = /\n##\s*Materials/i.exec(accumulated);
+                const matMatch = /\n##(?!#)[^\n]*(?:Materials|Cut List)/i.exec(accumulated);
                 if (matMatch) {
                   // Switch to split mode: freeze part1, insert sketch slot, start part2
                   splitPoint = matMatch.index + 1; // skip the leading \n
@@ -2149,38 +2269,30 @@
                   try { part1.innerHTML = marked.parse(before); } catch(e) { part1.textContent = before; }
 
                   part2El = document.createElement('div');
-                  try { part2El.innerHTML = marked.parse(after); } catch(e) { part2El.textContent = after; }
 
                   bodyEl.innerHTML = '';
                   bodyEl.appendChild(part1);
                   bodyEl.appendChild(makeSketchSection());
                   bodyEl.appendChild(part2El);
-
-                  // Hold the Visual Reference Sheet's place straight away
-                  vrPlaceholder = makeVrPlaceholder();
-                  placeAtEndOfMaterials(part2El, vrPlaceholder);
+                  renderPlanTail(part2El, after, false);
                 } else {
                   // Materials not yet seen — full re-render as normal
                   try { bodyEl.innerHTML = marked.parse(accumulated); } catch(e) { bodyEl.textContent = accumulated; }
                 }
               } else if (part2El) {
                 // Already split — only update the post-sketch section
-                const after = accumulated.slice(splitPoint);
-                try { part2El.innerHTML = marked.parse(after); } catch(e) { part2El.textContent = after; }
-                if (vrPlaceholder) placeAtEndOfMaterials(part2El, vrPlaceholder); // re-render wiped it
+                renderPlanTail(part2El, accumulated.slice(splitPoint), false);
               }
             }
           }
 
           if (parsed.done) {
             console.log('[SSE done] full parsed object keys:', Object.keys(parsed));
-            console.log('[SSE done] cutListData from server:', parsed.cutListData ?? '(not present)');
             planEl.querySelector('.generating-badge')?.remove();
 
             if (splitPoint !== null && part2El) {
-              // Final render of the post-sketch section, then populate sketch from variant image
+              // Populate the sketch; the post-sketch section is rendered below
               const after = accumulated.slice(splitPoint);
-              try { part2El.innerHTML = marked.parse(after); } catch(e) { part2El.textContent = after; }
               const cutListMatch = after.match(/##\s*Materials[\s\S]*?(?=\n##|$)/i);
               vrCutList = cutListMatch ? cutListMatch[0] : '';
               showVariantSketch(accumulated);
@@ -2199,26 +2311,25 @@
             } else {
               console.warn('[SSE done] no cutListData in response — will fall back to text parser');
             }
-            // The Visual Parts Sheet renders automatically at the end of the Materials section
-            if (part2El) renderVisualReference(part2El);
+            // Locked: simplified materials list and unlock banner. The cut list and Visual Parts
+            // Sheet are revealed by applyUnlock().
+            if (part2El) renderPlanTail(part2El, accumulated.slice(splitPoint), true);
             showExtraSections(true);
 
             gtag('event', 'plan_generated', { project_description: state.project });
-            // Activate plan-complete buttons; 3D/vis buttons stay loading until prompts arrive
-            ['btn-print', 'btn-feedback-toggle'].forEach(id => {
-              const btn = document.getElementById(id);
-              btn.disabled = false;
-              btn.classList.remove('loading');
-            });
-            generateAIPrompts();
+            // Activate plan-complete buttons; Print and 3D/vis prompts need the premium unlock
+            const feedbackBtn = document.getElementById('btn-feedback-toggle');
+            feedbackBtn.disabled = false;
+            feedbackBtn.classList.remove('loading');
+            premiumPlanReady();
           }
         }
       }
 
     } catch (err) {
       console.error(err);
+      if (planId !== premium.planId) return;
       planEl.innerHTML = `<p class="plan-error">Something went wrong. Please check your connection and try again.</p>`;
-      vrPlaceholder = null;
       showExtraSections(false);
     }
   }
@@ -2636,7 +2747,7 @@
       groups = vrCutList ? parseCutList(vrCutList) : [];
     }
     groups = groups.filter(g => g.parts.length);
-    if (!groups.length) { vrPlaceholder = null; return; } // no usable cut list — nothing to draw
+    if (!groups.length) return; // no usable cut list — nothing to draw
     numberParts(groups);
 
     const joineryImagePath = matchJoineryImage(vrPlanText);
@@ -2693,19 +2804,14 @@
       vrSection.appendChild(attr);
     }
 
-    // Reuse the loading slot if there is one (so the page doesn't shift), otherwise make one
-    const slot = vrPlaceholder ?? makeVrPlaceholder();
-    vrPlaceholder = null;
+    // The sheet fades in from a loading slot so the page eases rather than jumps
+    const slot = makeVrPlaceholder();
     placeAtEndOfMaterials(planRoot, slot);
     resolveVrSlot(slot, vrSection);
     gtag('event', 'visual_reference_generated', { project_description: state.project });
   }
 
   // ── Loading placeholders ──
-  // The Visual Reference slot is created as soon as the Materials section starts streaming and
-  // keeps its place while the plan text is re-rendered around it.
-  let vrPlaceholder = null;
-
   function makeVrPlaceholder() {
     const slot = document.createElement('div');
     slot.className = 'visual-ref-section vr-slot';
@@ -2880,13 +2986,33 @@
   document.getElementById('supplier-state').addEventListener('change', renderSuppliers);
   document.getElementById('shed-link').addEventListener('click', () => gtag('event', 'mens_shed_click'));
 
-  // ── AI Prompt generation ──
+  // ── AI Prompt generation ── (premium: the server rejects this without a valid unlock token)
+  const PROMPT_BUTTONS = [
+    { id: 'btn-3d-prompt',  label: '3D Modelling Prompt' },
+    { id: 'btn-vis-prompt', label: 'Visualisation Prompt' },
+  ];
+
+  function setPromptButton(id, text, loading) {
+    const btn = document.getElementById(id);
+    btn.disabled = loading;
+    btn.classList.toggle('loading', loading);
+    btn.querySelector('span:last-child').textContent = text;
+  }
+
   async function generateAIPrompts() {
+    const unlock = premium.unlock;
+    if (!unlock) return;
+    PROMPT_BUTTONS.forEach(b => setPromptButton(b.id, b.label, true));
+
+    let data = {};
     try {
       const resp = await fetch('/api/generate-prompts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          planId:       premium.planId,
+          sessionId:    unlock.sessionId,
+          token:        unlock.token,
           planText:     vrPlanText,
           cutListData:  vrCutListData,
           timber:       state.timber,
@@ -2894,24 +3020,19 @@
         }),
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-
-      if (data.promptA) {
-        aiPromptA = data.promptA;
-        const btn = document.getElementById('btn-3d-prompt');
-        btn.disabled = false;
-        btn.classList.remove('loading');
-      }
-      if (data.promptB) {
-        aiPromptB = data.promptB;
-        const btn = document.getElementById('btn-vis-prompt');
-        btn.disabled = false;
-        btn.classList.remove('loading');
-      }
+      data = await resp.json();
     } catch (err) {
       console.error('[generateAIPrompts] failed:', err);
-      // Leave buttons disabled — user can try regenerating
     }
+    if (premium.unlock !== unlock) return; // a different plan is on screen now
+
+    aiPromptA = data.promptA || null;
+    aiPromptB = data.promptB || null;
+    // A failed prompt stays clickable so paid features can always be retried
+    PROMPT_BUTTONS.forEach((b, i) => {
+      const ok = i === 0 ? aiPromptA : aiPromptB;
+      setPromptButton(b.id, ok ? b.label : `${b.label} (retry)`, false);
+    });
   }
 
   // ── Prompt modal ──
@@ -2953,9 +3074,11 @@
 
   document.getElementById('btn-3d-prompt').addEventListener('click', () => {
     if (aiPromptA) showPromptModal('3D Modelling Prompt', 'For SketchUp, Fusion 360, or Blender', aiPromptA);
+    else generateAIPrompts();
   });
   document.getElementById('btn-vis-prompt').addEventListener('click', () => {
     if (aiPromptB) showPromptModal('Visualisation Prompt', 'For Midjourney or DALL·E', aiPromptB);
+    else generateAIPrompts();
   });
 
   // ── Welcome card feedback link ──
@@ -3053,7 +3176,6 @@
     document.getElementById('project-input').value = '';
     document.getElementById('timber-input').value  = '';
     document.getElementById('plan-output').innerHTML = '';
-    vrPlaceholder = null;
     showExtraSections(false);
     setSuppliersOpen(false);
     document.getElementById('supplier-state').value = 'All States';
@@ -3065,6 +3187,7 @@
       btn.disabled = true;
       btn.classList.add('loading');
     });
+    premiumReset(null);
     document.getElementById('btn-3d-prompt').querySelector('span:last-child').textContent = '3D Modelling Prompt';
     document.getElementById('btn-vis-prompt').querySelector('span:last-child').textContent = 'Visualisation Prompt';
 
@@ -3089,6 +3212,7 @@
     setTimeout(() => document.getElementById('project-input').focus(), 400);
   }
 </script>
+<script src="/premium.js"></script>
 
 </body>
 </html>

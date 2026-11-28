@@ -4,6 +4,8 @@ const express = require('express');
 const Anthropic = require('@anthropic-ai/sdk');
 const { GoogleGenAI } = require('@google/genai');
 const path = require('path');
+const { createPaymentsRouter } = require('./lib/payments');
+const { verifyToken } = require('./lib/unlock');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -18,6 +20,16 @@ if (!process.env.ANTHROPIC_API_KEY) {
 if (!process.env.GEMINI_API_KEY) {
   console.warn('⚠  Warning: GEMINI_API_KEY is not set — image generation will be disabled.');
 }
+for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'UNLOCK_SECRET']) {
+  if (!process.env[name]) console.warn(`⚠  Warning: ${name} is not set — premium unlock will be unavailable.`);
+}
+
+// /api/config, /api/create-checkout-session, /api/verify-payment
+app.use('/api', createPaymentsRouter());
+
+app.get('/privacy', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'privacy.html'));
+});
 
 const client = new Anthropic();
 const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
@@ -356,6 +368,11 @@ ${fullPlanText.slice(0, 6000)}`,
 
 // ── Generate 3D Modelling + Visualisation prompts ──
 app.post('/api/generate-prompts', async (req, res) => {
+  const { planId, sessionId, token } = req.body;
+  if (!verifyToken(planId, sessionId, token)) {
+    return res.status(402).json({ error: 'Unlock the full plan to use this feature.' });
+  }
+
   const { planText = '', cutListData = null, timber = '', project = '' } = req.body;
 
   const cutListSummary = cutListData
