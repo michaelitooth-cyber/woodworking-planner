@@ -1530,8 +1530,16 @@
     @media (max-width: 860px) {
       body:has(#screen-results.visible) .app { max-width: 100%; }
 
+      /* Fade without the slide here: the slide leaves a transform on the screen, which would pin
+         the "fixed" action bar to the end of the page instead of the bottom of the phone */
+      #screen-results.visible { animation-name: fadeIn; }
+      /* Room under the footer so the bar never covers the end of the page */
+      body:has(#screen-results.visible) { padding-bottom: 72px; }
+      body.plan-locked:has(#screen-results.visible) { padding-bottom: 150px; }
+      html:has(#screen-results.visible) { scroll-padding-bottom: 150px; }
+
       .results-layout { flex-direction: column; gap: 0; margin-top: 16px; }
-      .results-main { width: 100%; padding-bottom: 72px; }
+      .results-main { width: 100%; }
 
       .action-panel {
         display: flex;
@@ -1569,7 +1577,6 @@
       .unlock-box, .unlock-done { flex-shrink: 0; width: 250px; margin-bottom: 0; gap: 3px; }
       .unlock-box .btn-unlock { padding: 8px 10px; font-size: 13px; }
       .unlock-box .unlock-privacy, .unlock-box .unlock-status { font-size: 10px; line-height: 1.35; }
-      body.plan-locked .results-main { padding-bottom: 150px; }
 
       #action-panel #kofi-btn-wrap {
         display: inline-flex !important;
